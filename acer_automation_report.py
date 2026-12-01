@@ -27,11 +27,6 @@ uploaded_ach = st.file_uploader(
 uploaded_sellout = st.file_uploader(
     "3. Upload Sellout Report (.xlsx)", type=["xlsx"], key="sellout"
 )
-uploaded_isp = st.file_uploader(
-    "4. Upload Summary Upload Invoice / DATA ISP (.xlsx)",
-    type=["xlsx"],
-    key="isp",
-)
 
 st.divider()
 
@@ -102,31 +97,9 @@ def get_sellout_branch(branch_value):
   return val
 
 
-def get_isp_branch(branch_value):
-  if not branch_value or pd.isna(branch_value):
-    return None
-  val = str(branch_value).strip()
-  if val in ["", "-", "nan", "None"]:
-    return None
-  val_lower = val.lower()
-  if val_lower in [
-      "north sumatera",
-      "central sumatera",
-      "south sumatera",
-      "north sumatra",
-      "central sumatra",
-      "south sumatra",
-      "sumatera",
-  ]:
-    return "Sumatera"
-  elif val_lower in ["east java", "hartono elektronika"]:
-    return "East Java & Hartono Elektronika"
-  return val
-
-
 # --- PROCESS BUTTON ---
 if st.button("Process All Uploaded Reports", type="primary"):
-  if not any([uploaded_tracker, uploaded_ach, uploaded_sellout, uploaded_isp]):
+  if not any([uploaded_tracker, uploaded_ach, uploaded_sellout]):
     st.warning("Please upload at least one master file before processing.")
   else:
     with st.spinner("Processing reports and building master package..."):
@@ -450,78 +423,6 @@ if st.button("Process All Uploaded Reports", type="primary"):
               )
           except Exception as e:
             summary_logs.append(f"Sellout processing error: {e}")
-
-        # ==========================================
-        # 4. SUMMARY UPLOAD INVOICE / DATA ISP PROCESSOR
-        # ==========================================
-        if uploaded_isp is not None:
-          try:
-            df = pd.read_excel(
-                uploaded_isp, sheet_name="DATA ISP", usecols="A:F"
-            )
-            df.columns = [str(c).strip() for c in df.columns]
-            df["Target_Group"] = df["Branch"].apply(get_isp_branch)
-            df_valid = df.dropna(subset=["Target_Group"]).copy()
-            base_stem = Path(uploaded_isp.name).stem
-
-            header_font = Font(
-                name="Arial", size=10, bold=True, color="000000"
-            )
-            body_font = Font(
-                name="Arial", size=10, bold=False, color="000000"
-            )
-            yellow_fill = PatternFill(
-                start_color="FFFF00", end_color="FFFF00", fill_type="solid"
-            )
-            export_cols = [c for c in df.columns if c != "Target_Group"]
-
-            count = 0
-            for group_name, group_df in df_valid.groupby(
-                "Target_Group", sort=False
-            ):
-              wb = openpyxl.Workbook()
-              ws = wb.active
-              assert ws is not None
-              ws.title = "DATA ISP"
-
-              for col_idx, col_name in enumerate(export_cols, start=1):
-                cell = ws.cell(row=1, column=col_idx, value=col_name)
-                cell.font = header_font
-                cell.fill = yellow_fill
-
-              for row_idx, row_vals in enumerate(
-                  group_df[export_cols].itertuples(index=False, name=None),
-                  start=2,
-              ):
-                for col_idx, val in enumerate(row_vals, start=1):
-                  clean_val = None if pd.isna(val) else val
-                  cell = ws.cell(row=row_idx, column=col_idx, value=clean_val)
-                  cell.font = body_font
-
-              for col_idx, col_name in enumerate(export_cols, start=1):
-                col_letter = openpyxl.utils.get_column_letter(col_idx)
-                max_len = max(
-                    len(str(col_name)),
-                    group_df[col_name].astype(str).map(len).max()
-                    if not group_df.empty
-                    else 0,
-                )
-                ws.column_dimensions[col_letter].width = max_len + 4
-
-              safe_group = str(group_name).replace(" & ", "_").replace(
-                  " ", "_"
-              )
-              fname = f"{base_stem}_{safe_group}_{target_date}.xlsx"
-              buf = io.BytesIO()
-              wb.save(buf)
-              master_zf.writestr(f"Summary_Upload_Invoice_DATA_ISP/{fname}", buf.getvalue())
-              count += 1
-
-            summary_logs.append(
-                f"Successfully generated {count} DATA ISP files."
-            )
-          except Exception as e:
-            summary_logs.append(f"DATA ISP processing error: {e}")
 
       master_zip_buffer.seek(0)
       st.session_state.master_zip_bytes = master_zip_buffer.getvalue()
