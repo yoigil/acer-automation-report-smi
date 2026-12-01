@@ -13,10 +13,6 @@ st.set_page_config(page_title="ACER Report Automation App", layout="centered")
 st.title("ACER Report Automation App")
 target_date = st.text_input("Target Date (yyyymmdd)", value="20261127")
 
-st.markdown(
-    "Upload your master files below. You can upload all files at once and"
-    " generate a single master download package."
-)
 st.divider()
 
 # --- FILE UPLOAD WINDOWS ---
